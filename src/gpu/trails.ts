@@ -164,6 +164,32 @@ function chooseBase(grid: HeightGrid): { base: number; catchment: Catchment } {
     return { base: best.base, catchment: best.catchment };
 }
 
+export function findBase(grid: HeightGrid): Point {
+    return cellToWorld(grid, chooseBase(grid).base);
+}
+
+function baseNear(grid: HeightGrid, point: Point, radius: number): number {
+    const { size, heights } = grid;
+    const cx = clamp(Math.floor((point[0] / grid.terrainSize + 0.5) * size), 0, size - 1);
+    const cz = clamp(Math.floor((point[1] / grid.terrainSize + 0.5) * size), 0, size - 1);
+
+    let best = cz * size + cx;
+    for (let dz = -radius; dz < radius; dz++) {
+        for (let dx = -radius; dx < radius; dx++) {
+            const x = cx + dx;
+            const z = cz + dz;
+            if (x < 0 || z < 0 || x >= size || z >= size) {
+                continue;
+            }
+            const i = z * size + x;
+            if (heights[i] < heights[best]) {
+                best = i;
+            }
+        }
+    }
+    return best;
+}
+
 function findSummits(grid: HeightGrid, catchment: Catchment, count: number, minSeparation: number): number[] {
     const { size, heights } = grid;
     const margin = Math.floor(size * 0.08);
@@ -495,8 +521,16 @@ function placeCamera(grid: HeightGrid, base: number, summits: number[]): { eye: 
     return { eye: [ex, ey, ez], target };
 }
 
-export function planTrails(grid: HeightGrid): TrailPlan {
-    const { base, catchment } = chooseBase(grid);
+export function planTrails(grid: HeightGrid, preferredBase?: Point): TrailPlan {
+    let base: number;
+    let catchment: Catchment;
+    if (preferredBase) {
+        base = baseNear(grid, preferredBase, 4);
+        catchment = findCatchment(grid, base);
+    } else {
+        ({ base, catchment } = chooseBase(grid));
+    }
+
     const summits = findSummits(grid, catchment, 2, 25);
     const endpoints = [base, ...summits].map((c) => cellToWorld(grid, c));
 

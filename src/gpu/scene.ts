@@ -1,7 +1,7 @@
 import { mat4 } from "wgpu-matrix"
 import { LAYOUT, packLayout } from "./layout"
 import type { GpuContext} from "./device";
-import { planTrails, trailSegments, type HeightGrid, type Trail } from "./trails";
+import { findBase, planTrails, trailSegments, type HeightGrid, type Trail } from "./trails";
 import { OrbitCamera} from "./orbitCamera";
 import { GpuTimer } from "./gpuTimer";
 
@@ -543,9 +543,16 @@ export class Scene {
         this.generating = true;
 
         try {
+            // Pass 1: Find seed's best valley
             this.bakeTerrain();
+            const firstGrid = await this.readHeightGrid();
+            const [baseX, baseZ] = findBase(firstGrid);
+
+            // Pass 2: Shift landscape so valley is at center
+            this.bakeTerrain(baseX, baseZ);
             const grid = await this.readHeightGrid();
-            const plan = planTrails(grid);
+            const plan = planTrails(grid, [0, 0]);
+
             this.trails = plan.trails;
             this.defaultView = plan.camera;
             this.buildTrailMask();
@@ -580,7 +587,7 @@ export class Scene {
         return buffer;
     }
 
-    private bakeTerrain(): void {
+    private bakeTerrain(shiftX = 0, shiftZ = 0): void {
         const module = this.device.createShaderModule({
             label: "terrain bake shader",
             code: noiseSrc + terrainBakeSrc,
@@ -596,7 +603,7 @@ export class Scene {
             },
         });
 
-        const layoutData = packLayout();
+        const layoutData = packLayout(shiftX, shiftZ);
         const layoutBuffer = this.device.createBuffer({
             label: "terrain layout",
             size: layoutData.byteLength,
