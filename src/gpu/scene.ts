@@ -16,6 +16,7 @@ import pathGridSrc from "./shaders/path_grid.wgsl?raw";
 import trailMaskSrc from "./shaders/trail_mask.wgsl?raw";
 import treeCullSrc from "./shaders/tree_cull.wgsl?raw";
 import treeImpostorsSrc from "./shaders/tree_impostors.wgsl?raw";
+import snowSrc from "./shaders/snow.wgsl?raw";
 
 const TERRAIN_GRID = 512;
 const DEPTH_FORMAT: GPUTextureFormat = "depth24plus";
@@ -32,6 +33,8 @@ const IMPOSTOR_VERTICES = 3;
 const PATH_GRID = 256;
 
 const TRAIL_MASK_SIZE = 1024;
+
+const SNOW_FLAKES = 15000;
 
 function frustumPlanes(m: Float32Array): Float32Array  {
     const row = (i: number) => [m[i], m[4 + i], m[8 + i], m[12 + i]];
@@ -66,6 +69,7 @@ export class Scene {
     private skyPipeline: GPURenderPipeline;
     private terrainPipeline: GPURenderPipeline;
     private treePipeline: GPURenderPipeline;
+    private snowPipeline: GPURenderPipeline;
 
     private terrainIndexBuffer: GPUBuffer;
 
@@ -284,6 +288,47 @@ export class Scene {
             },
         });
 
+        // Snow
+        const snowModule = this.device.createShaderModule({
+            label: "snow shader",
+            code: commonSrc + snowSrc
+        });
+        this.snowPipeline = this.device.createRenderPipeline({
+            label: "snow pipeline",
+            layout: pipelineLayout,
+            vertex: {
+                module: snowModule,
+                entryPoint: "vs_main",
+            },
+            fragment: {
+                module: snowModule,
+                entryPoint: "fs_main",
+                targets: [
+                    {
+                        format: this.format,
+                        blend: {
+                            color: {
+                                srcFactor: "src-alpha",
+                                dstFactor: "one-minus-src-alpha",
+                                operation: "add"
+                            },
+                            alpha: {
+                                srcFactor: "one",
+                                dstFactor: "one-minus-src-alpha",
+                                operation: "add"
+                            },
+                        },
+                    },
+                ],
+            },
+            primitive: { cullMode: "none" },
+            depthStencil: {
+                format: DEPTH_FORMAT,
+                depthWriteEnabled: false,
+                depthCompare: "less",
+            },
+        });
+
         // Uniform buffer
         this.frameBuffer = this.device.createBuffer({
             label: "frame uniforms",
@@ -437,7 +482,7 @@ export class Scene {
         });
 
         if (gpu.hasTimestamps) {
-            this.timer = new GpuTimer(this.device, ["cull", "sky", "terrain", "trees"]);
+            this.timer = new GpuTimer(this.device, ["cull", "sky", "terrain", "trees", "snow"]);
         }
 
         this.terrainIndexBuffer = this.createTerrainIndexBuffer();
@@ -915,6 +960,12 @@ export class Scene {
         pass.setPipeline(this.impostorPipeline);
         pass.setBindGroup(1, this.impostorBindGroup);
         pass.drawIndirect(this.visibleArgsBuffer, 16);
+        pass.end();
+
+        pass = beginPass("snow", 4, false);
+        pass.setBindGroup(0, this.frameBindGroup);
+        pass.setPipeline(this.snowPipeline);
+        pass.draw(6, SNOW_FLAKES);
         pass.end();
 
         this.timer?.resolve(encoder);
