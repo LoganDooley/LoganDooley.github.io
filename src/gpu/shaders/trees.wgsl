@@ -51,15 +51,13 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     let n = normalize(in.normal);
     let sun = normalize(frame.sunDir);
 
-    let green = vec3f(0.10, 0.22, 0.12);
+    let green = srgbToLinear(vec3f(0.10, 0.22, 0.12));
     let diffuse = max(dot(n, sun), 0.0);
-    let sunColor = vec3f(1.0, 0.95, 0.85) * 0.8;
-    let ambient = vec3f(0.30, 0.36, 0.48);
-    var color = green * (diffuse * sunColor + ambient);
+    var color = green * (diffuse * SUN_COLOR + hemisphereAmbient(n));
 
     let dist = length(in.worldPos - frame.cameraPos);
     let fog = 1.0 - exp(-dist * frame.fogDensity);
-    color = mix(color, SKY_HORIZON, fog);
+    color = mix(color, srgbToLinear(SKY_HORIZON), fog);
 
-    return vec4f(color, 1.0);
+    return vec4f(tonemap(color), 1.0);
 }

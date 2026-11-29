@@ -14,5 +14,6 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VsOut {
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4f {
-    return vec4f(mix(SKY_HORIZON, SKY_TOP, in.uv.y), 1.0);
+    let sky = srgbToLinear(mix(SKY_HORIZON, SKY_TOP, in.uv.y));
+    return vec4f(tonemap(sky), 1.0);
 }

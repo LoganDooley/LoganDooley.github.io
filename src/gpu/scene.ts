@@ -845,7 +845,7 @@ export class Scene {
         this.frameData.set(eye, 16);
         this.frameData[19] = t;
         this.frameData.set([0.5, 0.6, 0.3], 20);
-        this.frameData[23] = this.cameraMode === "topDown" ? 0 : 0.01;
+        this.frameData[23] = this.cameraMode === "topDown" ? 0 : 0.004;
         this.frameData[24] = this.canvas.width;
         this.frameData[25] = this.canvas.height;
 
