@@ -1,0 +1,28 @@
+---
+import Base from "../../layouts/Base.astro";
+import PostListItem from "../../components/PostListItem.astro";
+import { getPosts } from "../../lib/blog";
+
+const posts = await getPosts();
+---
+
+<Base title="Blog — Logan Dooley">
+    <section class="section">
+        <h1 class="section-title">Blog</h1>
+        {posts.length === 0 ? (
+                <p class="panel">Coming Soon!</p>
+        ) : (
+                <div class="post-list">
+                    {posts.map((post) => <PostListItem post={post} />)}
+                </div>
+        )}
+    </section>
+</Base>
+
+<style>
+    .post-list {
+        display: grid;
+        gap: 1rem;
+        max-width: 46rem;
+    }
+</style>

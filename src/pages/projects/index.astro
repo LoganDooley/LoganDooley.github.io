@@ -1,0 +1,19 @@
+---
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import ProjectCard from "../../components/ProjectCard.astro";
+import { SITE } from "../../site";
+
+const projects = (await getCollection("projects")).sort(
+    (a, b) => Number(b.data.featured) - Number(a.data.featured) || a.data.order - b.data.order,
+);
+---
+
+<Base title={`Projects — ${SITE.name}`}>
+    <section class="section">
+        <h1 class="section-title">Projects</h1>
+        <div class="card-grid">
+            {projects.map((project) => <ProjectCard project={project} />)}
+        </div>
+    </section>
+</Base>

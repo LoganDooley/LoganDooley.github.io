@@ -4,9 +4,13 @@ import Base from "../layouts/Base.astro";
 import Hero from "../components/Hero.astro";
 import ProjectCard from "../components/ProjectCard.astro";
 import { SITE } from "../site";
+import PostListItem from "../components/PostListItem.astro";
+import { getPosts } from "../lib/blog"
 
 const featured = (await getCollection("projects", ({ data }) => data.featured))
 	.sort((a, b) => a.data.order - b.data.order);
+
+const recentPosts = (await getPosts()).slice(0, 3);
 ---
 
 <Base title={`${SITE.name}  - ${SITE.role}`}>
@@ -17,10 +21,30 @@ const featured = (await getCollection("projects", ({ data }) => data.featured))
 		<div class="card-grid">
 			{featured.map((project) => <ProjectCard project={project} />)}
 		</div>
+		<p><a class="button" href="/projects">All projects →</a></p>
 	</section>
+
+	{recentPosts.length > 0 && (
+		<section class="section">
+			<h2 class="section-title">Recent posts</h2>
+			<div class="recent-posts">
+				{recentPosts.map((post) => <PostListItem post={post} />)}
+			</div>
+			<p><a class="button" href="/blog">All posts →</a></p>
+		</section>
+	)}
 
 	<section class="section panel">
 		<h2>About</h2>
 		<p>{SITE.about}</p>
 	</section>
 </Base>
+
+<style>
+	.recent-posts {
+		display: grid;
+		gap: 1rem;
+		max-width: 46rem;
+		margin-bottom: 1rem;
+	}
+</style>

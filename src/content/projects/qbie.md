@@ -1,5 +1,5 @@
 ---
-title: "Qbie"
+title: "Qbie Engine"
 summary: "A Vulkan microvoxel game engine featuring a custom render graph and editor with dockable panels."
 tags: ["Vulkan", "C++", "Dear ImGui"]
 image: "/images/projects/qbie.png"

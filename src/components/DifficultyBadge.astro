@@ -1,0 +1,29 @@
+---
+interface Props {
+    level: "green" | "blue" | "black";
+}
+const { level } = Astro.props;
+const labels = { green: "Overview", blue: "Intermediate", black: "Deep dive" };
+const icons = { green: "●", blue: "■", black: "◆" };
+---
+
+<span class={`badge ${level}`} title={`Technical depth: ${labels[level]}`}>
+    <span class="icon" aria-hidden="true">{icons[level]}</span>
+    {labels[level]}
+</span>
+
+<style>
+    .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.05rem 0.55rem;
+        border: 1px solid var(--panel-border);
+        border-radius: 999px;
+        font-size: 0.8rem;
+        color: var(--text);
+    }
+    .green .icon { color: #4cc06d; }
+    .blue .icon { color: #5aa7ff; }
+    .black .icon { color: #e8eef7; }
+</style>

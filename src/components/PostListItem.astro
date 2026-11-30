@@ -1,0 +1,53 @@
+---
+import { formatDate, type Post } from "../lib/blog";
+import DifficultyBadge from "./DifficultyBadge.astro";
+
+interface Props {
+    post: Post;
+}
+const { post } = Astro.props;
+const { title, date, summary, difficulty, draft } = post.data;
+---
+
+<article class="panel item">
+    <h3><a href={`/blog/${post.id}`}>{title}</a></h3>
+    <p class="meta">
+        <span>{formatDate(date)}</span>
+        {difficulty && <DifficultyBadge level={difficulty} />}
+        {draft && <span class="draft">Draft</span>}
+    </p>
+    <p class="summary">{summary}</p>
+</article>
+
+<style>
+    .item h3 {
+        margin: 0 0 0.25rem;
+    }
+    .item h3 a {
+        color: var(--text);
+        text-decoration: none;
+    }
+    .item h3 a:hover {
+        color: var(--accent);
+    }
+    .meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem;
+        margin: 0 0 0.5rem;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+    }
+    .summary {
+        margin: 0;
+        color: var(--text-muted);
+    }
+    .draft {
+        font-size: 0.75rem;
+        padding: 0.05rem 0.5rem;
+        border-radius: 999px;
+        background: rgba(255, 190, 60, 0.15);
+        color: #ffc95c;
+    }
+</style>

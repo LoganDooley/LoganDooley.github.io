@@ -1,0 +1,155 @@
+---
+import Base from "./Base.astro";
+import DifficultyBadge from "../components/DifficultyBadge.astro";
+import { formatDate, type Post } from "../lib/blog";
+
+interface Props {
+    post: Post;
+    newer?: Post;
+    older?: Post;
+}
+const { post, newer, older } = Astro.props;
+const { title, date, tags, difficulty, heroImage, heroAlt } = post.data;
+---
+
+<Base title={`${title} — Logan Dooley`}>
+    <article class="post">
+        <a class="back" href="/blog">← All posts</a>
+        <header>
+            <h1>{title}</h1>
+            <p class="meta">
+                <span>{formatDate(date)}</span>
+                {difficulty && <DifficultyBadge level={difficulty} />}
+            </p>
+            {tags.length > 0 && (
+                    <ul class="tags">
+                        {tags.map((tag) => <li>{tag}</li>)}
+                    </ul>
+            )}
+        </header>
+
+        {heroImage && <img class="hero" src={heroImage} alt={heroAlt ?? ""} />}
+
+        <div class="prose">
+            <slot />
+        </div>
+
+        <nav class="post-nav" aria-label="More posts">
+            {older ? <a href={`/blog/${older.id}`}>← {older.data.title}</a> : <span />}
+            {newer ? <a href={`/blog/${newer.id}`}>{newer.data.title} →</a> : <span />}
+        </nav>
+    </article>
+</Base>
+
+<style>
+    .post {
+        max-width: 46rem;
+        margin: 1rem auto 0;
+        padding: 2rem 2.25rem;
+        background: rgba(11, 18, 32, 0.95);
+        border: 1px solid var(--panel-border);
+        border-radius: var(--radius);
+    }
+    .back {
+        font-size: 0.9rem;
+        text-decoration: none;
+    }
+    h1 {
+        margin: 0.75rem 0 0.5rem;
+        font-size: 2.1rem;
+        line-height: 1.2;
+    }
+    .meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem;
+        margin: 0 0 0.75rem;
+        color: var(--text-muted);
+        font-size: 0.9rem;
+    }
+    .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        list-style: none;
+        margin: 0 0 1.5rem;
+        padding: 0;
+    }
+    .tags li {
+        font-size: 0.75rem;
+        padding: 0.15rem 0.5rem;
+        border-radius: 999px;
+        background: var(--tag-bg);
+        color: var(--accent);
+    }
+    .hero {
+        width: 100%;
+        border-radius: 8px;
+        margin-bottom: 1.5rem;
+    }
+
+    .prose {
+        font-size: 1.05rem;
+        line-height: 1.75;
+    }
+    .prose :global(h2) {
+        margin: 2.25rem 0 0.75rem;
+        font-size: 1.5rem;
+    }
+    .prose :global(h3) {
+        margin: 1.75rem 0 0.5rem;
+        font-size: 1.2rem;
+    }
+    .prose :global(p),
+    .prose :global(ul),
+    .prose :global(ol) {
+        margin: 0 0 1.1rem;
+    }
+    .prose :global(img),
+    .prose :global(video) {
+        max-width: 100%;
+        border-radius: 8px;
+    }
+    .prose :global(pre) {
+        padding: 1rem 1.1rem;
+        border-radius: 8px;
+        overflow-x: auto;
+        font-size: 0.9rem;
+        line-height: 1.55;
+    }
+    .prose :global(:not(pre) > code) {
+        padding: 0.1rem 0.35rem;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.08);
+        font-size: 0.9em;
+    }
+    .prose :global(blockquote) {
+        margin: 0 0 1.1rem;
+        padding: 0.25rem 1rem;
+        border-left: 3px solid var(--accent);
+        color: var(--text-muted);
+    }
+
+    .post-nav {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-top: 3rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--panel-border);
+        font-size: 0.95rem;
+    }
+    .post-nav a {
+        text-decoration: none;
+    }
+
+    @media (max-width: 40rem) {
+        .post {
+            padding: 1.25rem 1.1rem;
+        }
+        h1 {
+            font-size: 1.6rem;
+        }
+    }
+</style>
