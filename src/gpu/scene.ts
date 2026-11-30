@@ -1,7 +1,7 @@
 import { mat4 } from "wgpu-matrix"
 import { LAYOUT, packLayout } from "./layout"
 import type { GpuContext} from "./device";
-import { findBase, planTrails, trailSegments, type HeightGrid, type Trail } from "./trails";
+import { findBase, planTrails, trailSegments, liftSegments, type HeightGrid, type Trail, type Network } from "./trails";
 import { OrbitCamera} from "./orbitCamera";
 import { GpuTimer } from "./gpuTimer";
 
@@ -99,9 +99,11 @@ export class Scene {
     private heightSampler: GPUSampler;
     private terrainBindGroup: GPUBindGroup;
 
+
     private frameId: number | null = null;
 
     private trails: Trail[] = [];
+    private network: Network = { stations: [], lifts: [] };
     private generating = false;
     private trailMask: GPUTexture;
 
@@ -554,6 +556,7 @@ export class Scene {
             const plan = planTrails(grid, [0, 0]);
 
             this.trails = plan.trails;
+            this.network = plan.network;
             this.defaultView = plan.camera;
             this.buildTrailMask();
             this.placeTrees();
@@ -786,8 +789,15 @@ export class Scene {
             size: data.byteLength,
             usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
         });
-
         this.device.queue.writeBuffer(segmentBuffer, 0, data);
+
+        const liftData = liftSegments(this.network);
+        const liftBuffer = this.device.createBuffer({
+            label: "lift segments",
+            size: liftData.byteLength,
+            usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        });
+        this.device.queue.writeBuffer(liftBuffer, 0, liftData);
 
         const module = this.device.createShaderModule({
             label: "trail mask shader",
@@ -812,6 +822,10 @@ export class Scene {
                 {
                     binding: 1,
                     resource: { buffer: segmentBuffer }
+                },
+                {
+                    binding: 2,
+                    resource: { buffer: liftBuffer }
                 },
             ],
         });

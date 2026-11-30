@@ -1,5 +1,5 @@
 export const LAYOUT = {
-    seed: { x: 0, y: 0},
+    seed: { x: 992.422, y: 272.081 },
 };
 
 export function packLayout(shiftX = 0, shiftZ = 0): Float32Array {

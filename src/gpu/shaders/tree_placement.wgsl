@@ -19,9 +19,9 @@ struct DrawArgs {
 @group(0) @binding(3) var<storage, read_write> drawArgs: DrawArgs;
 @group(0) @binding(4) var trailMask: texture_2d<f32>;
 
-const TREELINE = 100.0;
+const TREELINE = 28.0;
 const TREELINE_WOBBLE = 3.0;
-const MAX_SLOPE = 100.0;
+const MAX_SLOPE = 10.0;
 const DENSITY = 0.55;
 
 fn sampleTerrain(xz: vec2f) -> vec4f {

@@ -7,6 +7,7 @@ const MIN_SOFTNESS = 0.03;
 const SNOW_WRAP = 0.35;
 const SNOW_SCATTER_TINT = vec3f(0.30, 0.55, 1.0);
 const SNOW_SHEEN = 0.08;
+const TRAIL_SNOW_BIAS = 0.5;
 
 @group(1) @binding(0) var heightmap: texture_2d<f32>;
 @group(1) @binding(1) var heightSampler: sampler;
@@ -54,12 +55,17 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
     let breakup = 0.6 * noise2d(xz * 0.4).x + 0.4 * noise2d(xz * 1.3 + vec2f(17.0, 9.0)).x;
     let rockiness = slope + BREAKUP * breakup;
 
+    let trailUv = in.worldPos.xz / TERRAIN_SIZE + 0.5;
+    let trails = textureSampleLevel(trailMask, heightSampler, trailUv, 0.0);
+    let run = trails.x;
+    let corridor = max(trails.x, trails.y);
+
+    let rockEdge = ROCK_EDGE + TRAIL_SNOW_BIAS * corridor;
+
     let width = max(fwidth(rockiness), MIN_SOFTNESS);
-    let rockAmount = smoothstep(ROCK_EDGE - width, ROCK_EDGE + width, rockiness);
+    let rockAmount = smoothstep(rockEdge - width, rockEdge + width, rockiness);
     let albedo = mix(snow, rock, rockAmount);
 
-    let trailUv = in.worldPos.xz / TERRAIN_SIZE + 0.5;
-    let run = textureSampleLevel(trailMask, heightSampler, trailUv, 0.0).x;
     let groomed = srgbToLinear(vec3f(0.98, 0.99, 1.0));
     let surface = mix(albedo, groomed, run);
 

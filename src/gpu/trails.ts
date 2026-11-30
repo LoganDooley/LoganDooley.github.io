@@ -22,6 +22,8 @@ export type Difficulty = keyof typeof DIFFICULTY;
 export interface Trail {
     difficulty: Difficulty;
     points: Point[];
+    from: number;
+    to: number;
 }
 
 export interface Catchment {
@@ -32,6 +34,25 @@ export interface Catchment {
 export interface TrailPlan {
     trails: Trail[];
     camera: { eye: number[]; target: number[]};
+    network: Network;
+}
+
+export interface Station {
+    id: number;
+    cell: number;
+    position: Point;
+    height: number;
+    kind: "base" | "hub" | "top";
+}
+
+export interface Lift {
+    bottom: number;
+    top: number;
+}
+
+export interface Network {
+    stations: Station[];
+    lifts: Lift[];
 }
 
 const NEIGHBOURS: [number, number][] = [
@@ -48,6 +69,33 @@ const MAX_RUN_DISTANCE = 60;
 const BASE_CANDIDATES = 6;
 const CAMERA_BACK = 26;
 const CAMERA_CLEARANCE = 5;
+
+// Station constants
+const HUB_COUNT = 2;
+const HUB_MAX_SLOPE = 0.25;
+const HUB_MIN_DISTANCE = 12;
+const MAX_LIFTS = 4;
+const LIFT_MIN_LENGTH = 10;
+const LIFT_MAX_LENGTH = 55;
+const LIFT_MIN_RISE = 5;
+const LIFT_MAX_GRADIENT = 0.9;
+const LIFT_MAX_HUMP = 2.0;
+
+const RUNS_PER_TOP = 3;
+
+interface Avoidance {
+    strength: Float32Array;
+    dirX: Float32Array;
+    dirZ: Float32Array;
+}
+
+function newAvoidance(cellCount: number): Avoidance {
+    return {
+        strength: new Float32Array(cellCount),
+        dirX: new Float32Array(cellCount),
+        dirZ: new Float32Array(cellCount),
+    };
+}
 
 export function cellToWorld(grid: HeightGrid, index: number): Point {
     const x = index % grid.size;
@@ -266,7 +314,8 @@ class MinHeap {
     }
 }
 
-function stepCost(grid: HeightGrid, from: number, to: number, stepLength: number, range: SlopeRange, avoid: Float32Array,): number {
+function stepCost(grid: HeightGrid, from: number, to: number, dx: number, dz: number, range: SlopeRange, avoid: Avoidance,): number {
+    const stepLength = dx !== 0 && dz !== 0 ? Math.SQRT2 : 1;
     const run = stepLength * (grid.terrainSize / grid.size);
     const drop = grid.heights[from] - grid.heights[to];
     const slope = drop / run;
@@ -277,12 +326,15 @@ function stepCost(grid: HeightGrid, from: number, to: number, stepLength: number
     } else if (slope > range.max) {
         excess = slope - range.max;
     }
-    return run * (1 + SLOPE_PENALTY * excess * excess + AVOID_PENALTY * avoid[to]);
+
+    const parallel = Math.abs((dx * avoid.dirX[to] + dz * avoid.dirZ[to]) / stepLength);
+
+    return run * (1 + SLOPE_PENALTY * excess * excess + AVOID_PENALTY * avoid.strength[to] * parallel);
 }
 
 export function findPath(
     grid: HeightGrid, start: number, goal: number, range: SlopeRange,
-    avoid: Float32Array, allowed: Uint8Array,): number[] | null {
+    avoid: Avoidance, allowed: Uint8Array,): number[] | null {
     const { size } = grid;
     const cellSize = grid.terrainSize / size;
     const [goalX, goalZ] = [goal % size, Math.floor(goal / size)];
@@ -326,8 +378,7 @@ export function findPath(
             if (!allowed[next] || grid.heights[next] > grid.heights[current] + UPHILL_TOLERANCE) {
                 continue;
             }
-            const stepLength = dx !== 0 && dz !== 0 ? Math.SQRT2 : 1;
-            const newCost = cost[current] + stepCost(grid, current, next, stepLength, range, avoid);
+            const newCost = cost[current] + stepCost(grid, current, next, dx, dz, range, avoid);
             if (newCost < cost[next]) {
                 cost[next] = newCost;
                 cameFrom[next] = current;
@@ -418,11 +469,34 @@ export function trailSegments(trails: Trail[]): Float32Array {
     return new Float32Array(data);
 }
 
-function markTrail(grid: HeightGrid, avoid: Float32Array, cells: number[], endpoints: Point[]): void {
+export function liftSegments(network: Network): Float32Array {
+    const data: number[] = [];
+    for (const lift of network.lifts) {
+        const a = network.stations[lift.bottom].position;
+        const b = network.stations[lift.top].position;
+        data.push(a[0], a[1], b[0], b[1]);
+    }
+    if (data.length === 0) {
+        data.push(1e6, 1e6, 1e6, 1e6);
+    }
+    return new Float32Array(data);
+}
+
+function markTrail(grid: HeightGrid, avoid: Avoidance, cells: number[], endpoints: Point[]): void {
     const { size } = grid;
-    for (const c of cells) {
+    for (let k = 0; k < cells.length; k++) {
+        const c = cells[k];
         const cx = c % size;
         const cz = Math.floor(c / size);
+
+        const prev = cells[Math.max(k - 1, 0)];
+        const next = cells[Math.min(k + 1, cells.length - 1)];
+        let tx = (next % size) - (prev % size);
+        let tz = Math.floor(next / size) - Math.floor(prev / size);
+        const length = Math.hypot(tx, tz) || 1;
+        tx /= length;
+        tz /= length;
+
         for (let dz = -AVOID_RADIUS; dz <= AVOID_RADIUS; dz++) {
             for (let dx = -AVOID_RADIUS; dx <= AVOID_RADIUS; dx++) {
                 const x = cx + dx;
@@ -443,7 +517,12 @@ function markTrail(grid: HeightGrid, avoid: Float32Array, cells: number[], endpo
                 }
                 const fade = Math.min(1, Math.max(0, (nearest - MERGE_RADIUS) / MERGE_RADIUS));
 
-                avoid[i] = Math.max(avoid[i], falloff * fade);
+                const w = falloff * fade;
+                if (w > avoid.strength[i]) {
+                    avoid.strength[i] = w;
+                    avoid.dirX[i] = tx;
+                    avoid.dirZ[i] = tz;
+                }
             }
         }
     }
@@ -476,6 +555,151 @@ function heightAt(grid: HeightGrid, x: number, z: number): number {
     const cx = clamp(Math.floor((x / grid.terrainSize + 0.5) * size), 0, size - 1);
     const cz = clamp(Math.floor((z / grid.terrainSize + 0.5) * size), 0, size - 1);
     return grid.heights[cz * size + cx];
+}
+
+function makeStation(grid: HeightGrid, id: number, cell: number, kind: Station["kind"]): Station {
+    return {
+        id,
+        cell,
+        position: cellToWorld(grid, cell),
+        height: grid.heights[cell],
+        kind
+    };
+}
+
+function slopeAt(grid: HeightGrid, i: number): number {
+    const { size, heights } = grid;
+    const cellSize = grid.terrainSize / size;
+    const x = i % size;
+    const z = Math.floor(i / size);
+    const x0 = Math.max(x - 1, 0);
+    const x1 = Math.min(x + 1, size - 1);
+    const z0 = Math.max(z - 1, 0);
+    const z1 = Math.min(z + 1, size - 1);
+    const dx = (heights[z * size + x1] - heights[z * size + x0]) / ((x1 - x0) * cellSize);
+    const dz = (heights[z1 * size + x] - heights[z0 * size + x]) / ((z1 - z0) * cellSize);
+    return Math.hypot(dx, dz);
+}
+
+function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
+    const orient = (p: Point, q: Point, r: Point) =>
+        (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    const d1 = orient(c, d, a);
+    const d2 = orient(c, d, b);
+    const d3 = orient(a, b, c);
+    const d4 = orient(a, b, d);
+    return d1 * d2 < 0 && d3 * d4 < 0;
+}
+
+function findHubs(grid: HeightGrid, catchment: Catchment, base: Station, tops: Station[]): number[] {
+    if (tops.length === 0) {
+        return [];
+    }
+    const topHeight = tops.reduce((sum, t) => sum + t.height, 0) / tops.length;
+    const low = base.height + 0.35 * (topHeight - base.height);
+    const high = base.height + 0.65 * (topHeight - base.height);
+
+    const cells: number[] = [];
+    const slopes = new Map<number, number>();
+    for (let i = 0; i < grid.heights.length; i++) {
+        if (!catchment.inArea[i]) {
+            continue;
+        }
+        const h = grid.heights[i];
+        if (h < low || h > high) {
+            continue;
+        }
+        const [x, z] = cellToWorld(grid, i);
+        if (Math.hypot(x - base.position[0], z - base.position[1]) < HUB_MIN_DISTANCE) {
+            continue;
+        }
+        const slope = slopeAt(grid, i);
+        if (slope > HUB_MAX_SLOPE) {
+            continue;
+        }
+        cells.push(i);
+        slopes.set(i, slope);
+    }
+
+    cells.sort((a, b) => slopes.get(a)! - slopes.get(b)!);
+    return pickSeparated(grid, cells, HUB_COUNT, 15);
+}
+
+function liftScore(grid: HeightGrid, bottom: Station, top: Station): number | null {
+    const rise = top.height - bottom.height;
+    if (rise < LIFT_MIN_RISE) {
+        return null;
+    }
+    const [bx, bz] = bottom.position;
+    const [tx, tz] = top.position;
+    const length = Math.hypot(tx - bx, tz - bz);
+    if (length < LIFT_MIN_LENGTH || length > LIFT_MAX_LENGTH || rise / length > LIFT_MAX_GRADIENT) {
+        return null;
+    }
+
+    for (let i = 1; i < 32; i++) {
+        const t = i / 32;
+        const ground = heightAt(grid, bx + (tx - bx) * t, bz + (tz - bz) * t);
+        const straightLine = bottom.height + rise * t;
+        if (ground - straightLine > LIFT_MAX_HUMP) {
+            return null;
+        }
+    }
+    return rise;
+}
+
+function chooseLifts(grid: HeightGrid, stations: Station[]): Lift[] {
+    const candidates: {
+        bottom: Station;
+        top: Station;
+        score: number;
+    }[] = [];
+
+    for (const bottom of stations) {
+        if (bottom.kind === "top") {
+            continue;
+        }
+        for (const top of stations) {
+            if (top.kind === "base" || top.id === bottom.id) {
+                continue;
+            }
+            const score = liftScore(grid, bottom, top);
+            if (score !== null) {
+                candidates.push({ bottom, top, score });
+            }
+        }
+    }
+
+    candidates.sort((a, b) => b.score - a.score);
+
+    const lifts: Lift[] = [];
+    const reachable = new Set<number>([stations[0].id]);
+    const served = new Set<number>();
+
+    let added = true;
+    while (added && lifts.length < MAX_LIFTS) {
+        added = false;
+        for (const c of candidates) {
+            if (!reachable.has(c.bottom.id) || served.has(c.top.id)) {
+                continue;
+            }
+            const crosses = lifts.some((l) =>
+                segmentsCross(stations[l.bottom].position, stations[l.top].position, c.bottom.position, c.top.position),
+            );
+            if (crosses) {
+                continue;
+            }
+            lifts.push({
+                bottom: c.bottom.id,
+                top: c.top.id,
+            });
+            reachable.add(c.top.id);
+            served.add(c.top.id);
+            added = true;
+            break;
+        }
+    }
+    return lifts;
 }
 
 function placeCamera(grid: HeightGrid, base: number, summits: number[]): { eye: number[]; target: number[] } {
@@ -521,6 +745,60 @@ function placeCamera(grid: HeightGrid, base: number, summits: number[]): { eye: 
     return { eye: [ex, ey, ez], target };
 }
 
+function planRuns(grid: HeightGrid, network: Network): Trail[] {
+    const { stations, lifts } = network;
+
+    const bottomIds = new Set(lifts.map((l) => l.bottom));
+    bottomIds.add(stations[0].id);
+    const destinations = [...bottomIds].map((id) => stations[id]);
+
+    const sources = (lifts.length > 0
+            ? [...new Set(lifts.map((l) => l.top))].map((id) => stations[id])
+            : stations.filter((s) => s.kind === "top")
+    ).sort((a, b) => b.height - a.height);
+
+    const catchments = new Map<number, Catchment>();
+    for (const d of destinations) {
+        catchments.set(d.id, findCatchment(grid, d.cell));
+    }
+
+    const avoid = newAvoidance(grid.size * grid.size);
+    const endpoints = stations.map((s) => s.position);
+    const order: Difficulty[] = ["black", "blue", "green"];
+    const runs: Trail[] = [];
+
+    for (const top of sources) {
+        const reachable = destinations
+            .filter((d) => d.height < top.height && catchments.get(d.id)!.inArea[top.cell])
+            .sort((a, b) => a.height - b.height);
+
+        if (reachable.length === 0) {
+            console.warn(`Station ${top.id} (${top.kind}) has no run down`);
+            continue;
+        }
+
+        for(let k = 0; k < RUNS_PER_TOP; k++) {
+            const destination = reachable[k % reachable.length];
+            const difficulty = order[(top.id + k) % order.length];
+            const area = catchments.get(destination.id)!;
+
+            const cells = findPath(grid, top.cell, destination.cell, DIFFICULTY[difficulty], avoid, area.inArea);
+            if (!cells) {
+                continue;
+            }
+            markTrail(grid, avoid, cells, endpoints);
+            runs.push({
+                difficulty,
+                from: top.id,
+                to: destination.id,
+                points: smoothPath(cells.map((c) => cellToWorld(grid, c)), 0.6, 0.5),
+            });
+            logTrail(grid, cells, difficulty);
+        }
+    }
+    return runs;
+}
+
 export function planTrails(grid: HeightGrid, preferredBase?: Point): TrailPlan {
     let base: number;
     let catchment: Catchment;
@@ -531,29 +809,26 @@ export function planTrails(grid: HeightGrid, preferredBase?: Point): TrailPlan {
         ({ base, catchment } = chooseBase(grid));
     }
 
-    const summits = findSummits(grid, catchment, 2, 25);
-    const endpoints = [base, ...summits].map((c) => cellToWorld(grid, c));
+    const summits = findSummits(grid, catchment, 3, 20);
 
-    const avoid = new Float32Array(grid.size * grid.size);
-    const order: Difficulty[] = ["black", "blue", "green"];
-
-    const trails: Trail[] = [];
-
-    for (const summit of summits) {
-        for (const difficulty of order) {
-            const cells = findPath(grid, summit, base, DIFFICULTY[difficulty], avoid, catchment.inArea);
-            if (!cells) {
-                console.warn("No path found from summit", cellToWorld(grid, summit));
-                continue;
-            }
-            markTrail(grid, avoid, cells, endpoints);
-            trails.push({
-                difficulty,
-                points: smoothPath(cells.map((c) => cellToWorld(grid, c)), 0.6, 0.5),
-            });
-            logTrail(grid, cells, difficulty);
-        }
+    const stations: Station[] = [makeStation(grid, 0, base, "base")];
+    for (const s of summits) {
+        stations.push(makeStation(grid, stations.length, s, "top"));
     }
+    const tops = stations.slice(1);
+    for (const h of findHubs(grid, catchment, stations[0], tops)) {
+        stations.push(makeStation(grid, stations.length, h, "hub"));
+    }
+    const lifts = chooseLifts(grid, stations);
+
+    for (const lift of lifts) {
+        const b = stations[lift.bottom];
+        const t = stations[lift.top];
+        const length = Math.hypot(t.position[0] - b.position[0], t.position[1] - b.position[1]);
+        console.log(`lift ${b.kind} ${b.id} → ${t.kind} ${t.id}: rise ${(t.height - b.height).toFixed(1)}, length ${length.toFixed(1)}`);
+    }
+
+    const trails = planRuns(grid, { stations, lifts });
 
     const areaCells = catchment.inArea.reduce((sum, v) => sum + v, 0);
     const [bx, bz] = cellToWorld(grid, base);
@@ -563,5 +838,9 @@ export function planTrails(grid: HeightGrid, preferredBase?: Point): TrailPlan {
         ` ${summits.length} summits, ${trails.length} runs`,
     );
 
-    return { trails, camera: placeCamera(grid, base, summits) };
+    return {
+        trails,
+        camera: placeCamera(grid, base, summits),
+        network: { stations, lifts }
+    };
 }

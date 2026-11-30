@@ -2,8 +2,10 @@ override TERRAIN_SIZE: f32;
 
 @group(0) @binding(0) var trailMask: texture_storage_2d<rgba8unorm, write>;
 @group(0) @binding(1) var<storage, read> segments: array<vec4f>;
+@group(0) @binding(2) var<storage, read> liftSegments: array<vec4f>;
 
-const RUN_HALF_WIDTH = 0.7;
+const RUN_HALF_WIDTH = 0.2;
+const LIFT_CLEARING_HALF_WIDTH = 0.2;
 const CLEARING_MARGIN = 0.3;
 const EDGE = 0.2;
 
@@ -33,5 +35,12 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u) {
     let run = 1.0 - smoothstep(RUN_HALF_WIDTH - EDGE, RUN_HALF_WIDTH, d);
     let clearing = 1.0 - smoothstep(clearingHalfWidth - EDGE, clearingHalfWidth, d);
 
-    textureStore(trailMask, id.xy, vec4f(run, clearing, 0.0, 1.0));
+    var dLift = 1e9;
+    for (var i = 0u; i < arrayLength(&liftSegments); i++) {
+        let s = liftSegments[i];
+        dLift = min(dLift, distanceToSegment(p, s.xy, s.zw));
+    }
+    let liftClearing = 1.0 - smoothstep(LIFT_CLEARING_HALF_WIDTH - EDGE, LIFT_CLEARING_HALF_WIDTH, dLift);
+
+    textureStore(trailMask, id.xy, vec4f(run, max(clearing, liftClearing), 0.0, 1.0));
 }
