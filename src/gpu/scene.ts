@@ -2,7 +2,6 @@ import { mat4 } from "wgpu-matrix"
 import { LAYOUT, packLayout } from "./layout"
 import type { GpuContext} from "./device";
 import { findBase, planTrails, trailSegments, liftSegments, type HeightGrid, type Trail, type Network } from "./trails";
-import { OrbitCamera} from "./orbitCamera";
 import { GpuTimer } from "./gpuTimer";
 
 import commonSrc from "./shaders/common.wgsl?raw";
@@ -107,8 +106,6 @@ export class Scene {
     private generating = false;
     private trailMask: GPUTexture;
 
-    private cameraMode: "default" | "topDown" | "orbit" = "default";
-    private orbit = new OrbitCamera();
     private defaultView = { eye: [0, 20, 48], target: [0, 12, -10] };
 
     private timer: GpuTimer | null = null;
@@ -516,25 +513,13 @@ export class Scene {
                 LAYOUT.seed.y = Math.random() * 1000;
                 void this.generateWorld();
                 console.log(`seed: { x: ${LAYOUT.seed.x.toFixed(3)}, y: ${LAYOUT.seed.y.toFixed(3)} },`);
-            } else if (event.key === "t") {
-                this.cameraMode = this.cameraMode === "topDown" ? "default" : "topDown";
-            } else if (event.key === "c") {
-                if (this.cameraMode !== "orbit") {
-                    this.orbit.setFromLookAt(this.defaultView.eye, this.defaultView.target); // start from the default view
-                }
-                this.cameraMode = this.cameraMode === "orbit" ? "default" : "orbit";
-            } else if (event.key === "l") {
-                const format = (v: number[]) => `[${v.map((n) => n.toFixed(1)).join(", ")}]`;
-                console.log(`camera: { eye: ${format(this.orbit.eye)}, target: ${format(this.orbit.target)} },`);
             } else if (event.key === "f") {
                 this.freezeCulling = !this.freezeCulling;
                 console.log(`Culling ${this.freezeCulling ? "frozen" : "live"}`);
             }
         });
 
-        this.orbit.attach(() => this.cameraMode === "orbit");
-
-        console.log("Dev controls: N = new seed, T = top-down, C = orbit camera (drag/scroll), L = log camera");
+        console.log("Dev controls: N = new seed, F = freeze culling");
     }
 
     private async generateWorld(): Promise<void> {
@@ -882,26 +867,14 @@ export class Scene {
         const flat = Math.hypot(fx, fz) || 1;
         const drift = Math.sin(t * 0.1) * 3;
 
-        let eye = [viewEye[0] - (fz / flat) * drift, viewEye[1], viewEye[2] + (fx / flat) * drift];
-        let target = viewTarget;
-        let up = [0, 1, 0];
-
-        if (this.cameraMode === "topDown") {
-            eye = [0, 140, 0];
-            target = [0, 0, 0];
-            up = [0, 0, -1];
-        } else if (this.cameraMode === "orbit") {
-            eye = this.orbit.eye;
-            target = this.orbit.target;
-        }
-
-        const view = mat4.lookAt(eye, target, up);
+        const eye = [viewEye[0] - (fz / flat) * drift, viewEye[1], viewEye[2] + (fx / flat) * drift];
+        const view = mat4.lookAt(eye, viewTarget, [0, 1, 0]);
         const viewProj = mat4.multiply(proj, view);
 
         if (!this.freezeCulling) {
             this.cullData.set(frustumPlanes(viewProj), 0);
             this.cullData.set(eye, 24);
-            this.cullData[27] = this.cameraMode === "topDown" ? 1000 : TREE_DRAW_DISTANCE;
+            this.cullData[27] = TREE_DRAW_DISTANCE;
             this.cullData[28] = TREE_NEAR_DISTANCE;
 
             this.device.queue.writeBuffer(this.cullBuffer, 0, this.cullData);
@@ -911,7 +884,7 @@ export class Scene {
         this.frameData.set(eye, 16);
         this.frameData[19] = t;
         this.frameData.set([0.5, 0.6, 0.3], 20);
-        this.frameData[23] = this.cameraMode === "topDown" ? 0 : 0.004;
+        this.frameData[23] = 0.004;
         this.frameData[24] = this.canvas.width;
         this.frameData[25] = this.canvas.height;
 
