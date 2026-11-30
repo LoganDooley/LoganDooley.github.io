@@ -83,7 +83,6 @@ export class Scene {
     private cullData = new Float32Array(32);
     private cullPipeline: GPUComputePipeline;
     private cullBindGroup: GPUBindGroup;
-    private freezeCulling = false;
 
     private impostorPipeline: GPURenderPipeline;
     private impostorBindGroup: GPUBindGroup;
@@ -513,13 +512,10 @@ export class Scene {
                 LAYOUT.seed.y = Math.random() * 1000;
                 void this.generateWorld();
                 console.log(`seed: { x: ${LAYOUT.seed.x.toFixed(3)}, y: ${LAYOUT.seed.y.toFixed(3)} },`);
-            } else if (event.key === "f") {
-                this.freezeCulling = !this.freezeCulling;
-                console.log(`Culling ${this.freezeCulling ? "frozen" : "live"}`);
             }
         });
 
-        console.log("Dev controls: N = new seed, F = freeze culling");
+        console.log("Dev controls: N = new seed");
     }
 
     private async generateWorld(): Promise<void> {
@@ -871,14 +867,11 @@ export class Scene {
         const view = mat4.lookAt(eye, viewTarget, [0, 1, 0]);
         const viewProj = mat4.multiply(proj, view);
 
-        if (!this.freezeCulling) {
-            this.cullData.set(frustumPlanes(viewProj), 0);
-            this.cullData.set(eye, 24);
-            this.cullData[27] = TREE_DRAW_DISTANCE;
-            this.cullData[28] = TREE_NEAR_DISTANCE;
-
-            this.device.queue.writeBuffer(this.cullBuffer, 0, this.cullData);
-        }
+        this.cullData.set(frustumPlanes(viewProj), 0);
+        this.cullData.set(eye, 24);
+        this.cullData[27] = TREE_DRAW_DISTANCE;
+        this.cullData[28] = TREE_NEAR_DISTANCE;
+        this.device.queue.writeBuffer(this.cullBuffer, 0, this.cullData);
 
         this.frameData.set(viewProj, 0);
         this.frameData.set(eye, 16);
