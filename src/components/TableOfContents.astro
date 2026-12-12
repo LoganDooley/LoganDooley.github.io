@@ -1,0 +1,87 @@
+---
+import type { MarkdownHeading } from "astro";
+
+interface Props {
+    headings: MarkdownHeading[];
+}
+const { headings } = Astro.props;
+---
+
+<nav class="toc panel" aria-label="Table of Contents">
+    <p class="toc-title">On this page</p>
+    <ul>
+        {headings.map((h) => (
+            <li class={`depth-${h.depth}`}>
+                <a href={`#${h.slug}`}>{h.text}</a>
+            </li>
+        ))}
+    </ul>
+</nav>
+
+<style>
+    .toc {
+        position: sticky;
+        top: 1.5rem;
+        max-height: calc(100vh - 3rem);
+        overflow-y: auto;
+        padding: 1rem 1.1rem;
+        background: rgba(11, 18, 32, 0.95);
+        font-size: 0.88rem;
+        line-height: 1.4;
+    }
+    .toc-title {
+        margin: 0 0 0.6rem;
+        font-weight: 600;
+    }
+    ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+    li {
+        margin: 0.45rem 0;
+    }
+    .depth-3 {
+        padding-left: 0.9rem;
+    }
+    a {
+        color: var(--text-muted);
+        text-decoration: none;
+    }
+    a:hover,
+    a[aria-current] {
+        color: var(--accent);
+    }
+    @media (max-width: 66rem) {
+        .toc {
+            display: none;
+        }
+    }
+</style>
+
+<script>
+    const links = [...document.querySelectorAll<HTMLAnchorElement>(".toc a")];
+    const targets = links.map((link) =>
+        document.getElementById(decodeURIComponent(link.hash.slice(1))));
+
+    function highlightCurrent() {
+        let current = 0;
+        targets.forEach((target, i) => {
+            if (target && target.getBoundingClientRect().top <= 120) {
+                current = i;
+            }
+        });
+        links.forEach((link, i) => {
+            if (i === current) {
+                link.setAttribute("aria-current", "location");
+            } else {
+                link.removeAttribute("aria-current");
+            }
+        });
+    }
+
+    if (links.length > 0) {
+        window.addEventListener("scroll", highlightCurrent, { passive: true });
+        highlightCurrent();
+    }
+</script>

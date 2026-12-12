@@ -17,9 +17,9 @@ interface Props {
     older?: Post;
 }
 const { post, newer, older } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
 ---
 
-<PostLayout post={post} newer={newer} older={older}>
+<PostLayout post={post} headings={headings} newer={newer} older={older}>
     <Content />
 </PostLayout>
