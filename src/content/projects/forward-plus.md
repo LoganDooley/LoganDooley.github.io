@@ -7,6 +7,6 @@ imageAlt: "Sponza scene lit by thousands of coloured moving point lights"
 repo: "https://github.com/LoganDooley/Project4-WebGPU-Forward-Plus-and-Clustered-Deferred"
 demo: "https://logandooley.github.io/Project4-WebGPU-Forward-Plus-and-Clustered-Deferred/"
 video: "https://youtu.be/w1P2WaS4Y3Y"
-featured: false
+featured: true
 order: 5
 ---

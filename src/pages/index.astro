@@ -5,32 +5,47 @@ import Hero from "../components/Hero.astro";
 import ProjectCard from "../components/ProjectCard.astro";
 import { SITE } from "../site";
 import PostListItem from "../components/PostListItem.astro";
-import { getPosts } from "../lib/blog"
+import { getPosts } from "../lib/blog";
+import GameCard from "../components/GameCard.astro";
+import { GAMES } from "../games";
 
 const featured = (await getCollection("projects", ({ data }) => data.featured))
 	.sort((a, b) => a.data.order - b.data.order);
 
-const recentPosts = (await getPosts()).slice(0, 3);
+const recentPosts = (await getPosts()).slice(0, 6);
 ---
 
 <Base title={`${SITE.name}  - ${SITE.role}`}>
 	<Hero />
 
+	<section id="games" class="section">
+		<div class="section-header">
+			<h2 class="section-title">Games I've worked on</h2>
+		</div>
+		<div class="card-row">
+			{GAMES.map((game) => <GameCard game={game} />)}
+		</div>
+	</section>
+
 	<section id="projects" class="section">
-		<h2 class="section-title">Featured projects</h2>
-		<div class="card-grid">
+		<div class="section-header">
+			<h2 class="section-title">Featured projects</h2>
+			<a class="button" href="/projects">All projects →</a>
+		</div>
+		<div class="card-row">
 			{featured.map((project) => <ProjectCard project={project} />)}
 		</div>
-		<p><a class="button" href="/projects">All projects →</a></p>
 	</section>
 
 	{recentPosts.length > 0 && (
 		<section class="section">
-			<h2 class="section-title">Recent posts</h2>
-			<div class="recent-posts">
+			<div class="section-header">
+				<h2 class="section-title">Recent posts</h2>
+				<a class="button" href="/blog">All posts →</a>
+			</div>
+			<div class="card-row">
 				{recentPosts.map((post) => <PostListItem post={post} />)}
 			</div>
-			<p><a class="button" href="/blog">All posts →</a></p>
 		</section>
 	)}
 
@@ -39,12 +54,3 @@ const recentPosts = (await getPosts()).slice(0, 3);
 		<p>{SITE.about}</p>
 	</section>
 </Base>
-
-<style>
-	.recent-posts {
-		display: grid;
-		gap: 1rem;
-		max-width: 46rem;
-		margin-bottom: 1rem;
-	}
-</style>

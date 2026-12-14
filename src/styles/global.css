@@ -102,3 +102,40 @@ a {
     font: 12px/1.5 ui-monospace, monospace;
     pointer-events: none;
 }
+
+html,
+body {
+    overflow-x: clip;
+}
+
+.section-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.section-header h2 {
+    margin: 0;
+}
+
+.section-header .button {
+    background: rgba(11, 18, 32, 0.92);
+}
+
+.card-row {
+    display: flex;
+    gap: 1rem;
+    margin-inline: calc(50% - 50vw);
+    padding-inline: calc(50vw - 50%);
+    padding-bottom: 0.75rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+
+.card-row > * {
+    flex: 0 0 min(28rem, 85%);
+    box-sizing: border-box;
+}

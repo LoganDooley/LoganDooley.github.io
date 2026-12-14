@@ -1,0 +1,65 @@
+---
+import type { Game } from "../games";
+
+interface Props {
+    game: Game;
+}
+const { title, studio, role, status, summary, image, imageAlt, link } = Astro.props.game;
+---
+
+<article class="panel card">
+    {image && <img src={image} alt={imageAlt ?? ""} loading="lazy" />}
+    <div class="body">
+        <div class="heading">
+            <h3>{title}</h3>
+            <span class:list={["status", { upcoming: status === "Upcoming" }]}>{status}</span>
+        </div>
+        <p class="role">{role} · {studio}</p>
+        <p class="summary">{summary}</p>
+        {link && <a href={link}>Official site</a>}
+    </div>
+</article>
+
+<style>
+    .card {
+        padding: 0;
+        overflow: hidden;
+    }
+    img {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        display: block;
+    }
+    .body {
+        padding: 1rem 1.25rem 1.25rem;
+    }
+    .heading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem;
+    }
+    h3 {
+        margin: 0;
+    }
+    .status {
+        padding: 0.05rem 0.5rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        background: var(--tag-bg);
+        color: var(--accent);
+    }
+    .upcoming {
+        background: rgba(255, 190, 60, 0.15);
+        color: #ffc95c;
+    }
+    .role {
+        margin: 0.25rem 0 0.6rem;
+        font-size: 0.9rem;
+        color: var(--text-muted);
+    }
+    .summary {
+        margin: 0 0 0.75rem;
+    }
+</style>
