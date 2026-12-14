@@ -60,9 +60,8 @@ const { headings } = Astro.props;
 </style>
 
 <script>
-    const links = [...document.querySelectorAll<HTMLAnchorElement>(".toc a")];
-    const targets = links.map((link) =>
-        document.getElementById(decodeURIComponent(link.hash.slice(1))));
+    let links: HTMLAnchorElement[] = [];
+    let targets: (HTMLElement | null)[] = [];
 
     function highlightCurrent() {
         let current = 0;
@@ -80,8 +79,10 @@ const { headings } = Astro.props;
         });
     }
 
-    if (links.length > 0) {
-        window.addEventListener("scroll", highlightCurrent, { passive: true });
+    document.addEventListener("astro:page-load", () => {
+        links = [...document.querySelectorAll<HTMLAnchorElement>(".toc a")];
+        targets = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
         highlightCurrent();
-    }
+    });
+    window.addEventListener("scroll", highlightCurrent, { passive: true });
 </script>

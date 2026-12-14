@@ -968,7 +968,7 @@ export class Scene {
         }
         const panel = document.createElement("pre");
         panel.className = "panel gpu-timings";
-        document.body.appendChild(panel);
+        document.querySelector("#background")?.appendChild(panel);
         this.timingPanel = panel;
     }
 
